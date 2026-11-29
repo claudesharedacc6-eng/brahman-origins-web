@@ -71,8 +71,10 @@
 
   function nextParam(fallback) {
     const next = new URLSearchParams(window.location.search).get("next") || "";
-    // Only allow pages of this site, e.g. "play.html".
-    return /^[a-z]+\.html$/.test(next) ? next : fallback;
+    // Only allow pages of this site, e.g. "play.html" or "ebrahman/?level=G8&pid=K7PQ2M".
+    if (/^[a-z]+\.html$/.test(next)) return next;
+    if (/^ebrahman\/(index\.html)?(\?[A-Za-z0-9=&%._~+-]*)?$/.test(next)) return next;
+    return fallback;
   }
 
   let toastTimer = null;
@@ -670,6 +672,18 @@
       }).catch((err) => fail("The game couldn't start: " + err));
     };
     document.body.appendChild(script);
+
+    // e-Brahman (www.brahmanorigins.com/ebrahman/, another tab) tells the game about a new enrollment,
+    // so the player profile shows the chosen strand / program right away.
+    if ("BroadcastChannel" in window) {
+      const channel = new BroadcastChannel("brahman-origins");
+      channel.onmessage = (e) => {
+        const msg = e.data || {};
+        if (msg.type === "enrolled" && unity && msg.data) {
+          unity.SendMessage("WebSessionBridge", "ReceiveEnrollment", JSON.stringify(msg.data));
+        }
+      };
+    }
 
     // Supabase renews the login about every hour: pass the new tokens to the game.
     if (sb && payload.mode === "student") {
